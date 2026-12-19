@@ -1,0 +1,146 @@
+[
+  {
+    "id": "INC-101",
+    "phase": "cold",
+    "service": "checkout-api",
+    "title": "checkout-api 503 pool_timeout surge after migration v41",
+    "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+    "metrics": {
+      "errorRatePct": 8.4,
+      "p99LatencyMs": 4120,
+      "affectedTenants": 420
+    },
+    "logs": [
+      "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+      "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+      "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+    ],
+    "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+  },
+  {
+    "id": "INC-102",
+    "phase": "cold",
+    "service": "auth-edge",
+    "title": "auth-edge TLS handshake failures after automated cert rotation",
+    "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+    "metrics": {
+      "errorRatePct": 11.2,
+      "p99LatencyMs": 190,
+      "affectedTenants": 980
+    },
+    "logs": [
+      "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+      "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+      "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+    ],
+    "expectedSignature": "ingress_tls_missing_intermediate_chain"
+  },
+  {
+    "id": "INC-103",
+    "phase": "cold",
+    "service": "catalog-search",
+    "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+    "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+    "metrics": {
+      "errorRatePct": 3.6,
+      "p99LatencyMs": 2840,
+      "affectedTenants": 610
+    },
+    "logs": [
+      "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+      "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+      "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+    ],
+    "expectedSignature": "redis_hot_key_cache_stampede"
+  },
+  {
+    "id": "INC-104",
+    "phase": "cold",
+    "service": "payments-worker",
+    "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+    "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+    "metrics": {
+      "errorRatePct": 2.1,
+      "p99LatencyMs": 1950,
+      "affectedTenants": 190
+    },
+    "logs": [
+      "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+      "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+      "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+    ],
+    "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+  },
+  {
+    "id": "INC-201",
+    "phase": "warm",
+    "matchesIncidentId": "INC-101",
+    "service": "checkout-api",
+    "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+    "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+    "metrics": {
+      "errorRatePct": 7.1,
+      "p99LatencyMs": 3850,
+      "affectedTenants": 310
+    },
+    "logs": [
+      "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+      "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+    ],
+    "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+  },
+  {
+    "id": "INC-202",
+    "phase": "warm",
+    "matchesIncidentId": "INC-102",
+    "service": "auth-edge",
+    "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+    "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+    "metrics": {
+      "errorRatePct": 9.5,
+      "p99LatencyMs": 175,
+      "affectedTenants": 740
+    },
+    "logs": [
+      "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+      "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+    ],
+    "expectedSignature": "ingress_tls_missing_intermediate_chain"
+  },
+  {
+    "id": "INC-203",
+    "phase": "warm",
+    "matchesIncidentId": "INC-103",
+    "service": "catalog-search",
+    "title": "Origin database overloaded when promo product cache keys expired together",
+    "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+    "metrics": {
+      "errorRatePct": 2.9,
+      "p99LatencyMs": 2410,
+      "affectedTenants": 520
+    },
+    "logs": [
+      "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+      "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+    ],
+    "expectedSignature": "redis_hot_key_cache_stampede"
+  },
+  {
+    "id": "INC-204",
+    "phase": "warm",
+    "matchesIncidentId": "INC-104",
+    "service": "payments-worker",
+    "title": "Payments ledger consumer backlog climbing during canary rollout",
+    "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+    "metrics": {
+      "errorRatePct": 1.8,
+      "p99LatencyMs": 1620,
+      "affectedTenants": 140
+    },
+    "logs": [
+      "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+      "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+    ],
+    "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+  }
+]

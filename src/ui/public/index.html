@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IncidentMesh: Meko Decision Trace Inspector</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-alt: #f0f2f5;
+        --border: #dfe3ea;
+        --text: #111827;
+        --muted: #4b5563;
+        --accent: #0f4c81;
+        --accent-soft: #e6f0fa;
+        --good: #0f766e;
+        --good-soft: #e6f7f5;
+        --warn: #b45309;
+        --warn-soft: #fef3c7;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        line-height: 1.5;
+      }
+      header {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 16px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      select,
+      button {
+        font-family: var(--sans);
+        font-size: 13px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px 24px 48px;
+        display: grid;
+        gap: 20px;
+      }
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 14px;
+      }
+      .metric-card,
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+      }
+      .metric-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .metric-value {
+        font-size: 26px;
+        font-weight: 700;
+        font-family: var(--mono);
+      }
+      .metric-detail {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+        font-weight: 650;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      td.mono,
+      .mono {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .trace-list {
+        display: grid;
+        gap: 12px;
+      }
+      .trace-card {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px 14px;
+        background: var(--surface-alt);
+      }
+      .trace-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        font-family: var(--mono);
+      }
+      .tag-good {
+        background: var(--good-soft);
+        color: var(--good);
+      }
+      .tag-warn {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .tag-accent {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .kv {
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      .kv strong {
+        font-weight: 600;
+      }
+      pre {
+        margin: 8px 0 0;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+        white-space: pre-wrap;
+      }
+      .empty {
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="16" y="16" width="6" height="6" rx="1"></rect>
+          <rect x="2" y="16" width="6" height="6" rx="1"></rect>
+          <rect x="9" y="2" width="6" height="6" rx="1"></rect>
+          <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path>
+          <path d="M12 12V8"></path>
+        </svg>
+        <h1>IncidentMesh</h1>
+      </div>
+      <div class="actions">
+        <select id="incidentSelect" aria-label="Filter incident"></select>
+        <button id="resolveBtn" type="button">Run Selected Incident</button>
+        <button id="benchBtn" class="primary" type="button">Run 8-Incident Benchmark</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="metrics-grid" id="metricsGrid"></section>
+
+      <section class="panel">
+        <h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" x2="12" y1="20" y2="10"></line>
+            <line x1="18" x2="18" y1="20" y2="4"></line>
+            <line x1="6" x2="6" y1="20" y2="16"></line>
+          </svg>
+          Stateless Baseline vs. Meko Shared Memory
+        </h2>
+        <div id="benchmarkContainer" class="empty">Run the benchmark to record live Meko measurements.</div>
+      </section>
+
+      <section class="panel">
+        <h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="6" x2="6" y1="3" y2="15"></line>
+            <circle cx="18" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <path d="M18 9a9 9 0 0 1-9 9"></path>
+          </svg>
+          Cross-Agent Decision Traces
+        </h2>
+        <div id="tracesContainer" class="trace-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+            <path d="M3 12a9 3 0 0 0 18 0"></path>
+          </svg>
+          Shared Memories &amp; Promoted Runbooks
+        </h2>
+        <div id="memoriesContainer" class="trace-list"></div>
+      </section>
+    </main>
+
+    <script>
+      const incidentSelect = document.getElementById("incidentSelect");
+      const resolveBtn = document.getElementById("resolveBtn");
+      const benchBtn = document.getElementById("benchBtn");
+      const metricsGrid = document.getElementById("metricsGrid");
+      const benchmarkContainer = document.getElementById("benchmarkContainer");
+      const tracesContainer = document.getElementById("tracesContainer");
+      const memoriesContainer = document.getElementById("memoriesContainer");
+
+      function esc(str) {
+        return String(str ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      }
+
+      async function loadState(selectedId = "") {
+        const qs = selectedId ? `?incident=${encodeURIComponent(selectedId)}` : "";
+        const res = await fetch(`/api/state${qs}`);
+        const data = await res.json();
+
+        if (incidentSelect.options.length === 0) {
+          const allOpt = document.createElement("option");
+          allOpt.value = "";
+          allOpt.textContent = "All incidents";
+          incidentSelect.appendChild(allOpt);
+          for (const inc of data.incidents) {
+            const opt = document.createElement("option");
+            opt.value = inc.id;
+            opt.textContent = `${inc.id} (${inc.phase}) — ${inc.service}`;
+            incidentSelect.appendChild(opt);
+          }
+        }
+
+        const bench = data.benchmark;
+        const m = data.audit.metrics;
+        metricsGrid.innerHTML = [
+          {
+            label: "Warm Recall Accuracy",
+            value: bench ? `${bench.warmRecallAccuracyPct}%` : "N/A",
+            detail: bench ? `${bench.warmIncidents} variant incidents matched` : "Run benchmark",
+          },
+          {
+            label: "Warm Prompt Token Savings",
+            value: bench ? `${bench.warmTokenSavingsPct}%` : "N/A",
+            detail: bench ? `${bench.overallTokenSavingsPct}% overall across 8 incidents` : "Stateless vs. Meko",
+          },
+          {
+            label: "Meko Context Efficiency",
+            value: m.savedPct != null ? `${m.savedPct}%` : "N/A",
+            detail: `${m.tokensSaved} saved / ${m.searches} searches`,
+          },
+          {
+            label: "Retrieval Latency (p50)",
+            value: bench ? `${bench.retrievalLatencyP50Ms} ms` : "N/A",
+            detail: bench ? `p95 ${bench.retrievalLatencyP95Ms} ms on local Meko` : data.mekoMcpUrl,
+          },
+        ]
+          .map(
+            (card) => `
+          <div class="metric-card">
+            <div class="metric-label">${esc(card.label)}</div>
+            <div class="metric-value">${esc(card.value)}</div>
+            <div class="metric-detail">${esc(card.detail)}</div>
+          </div>`,
+          )
+          .join("");
+
+        if (bench && bench.rows?.length) {
+          benchmarkContainer.innerHTML = `
+            <table>
+              <thead>
+                <tr>
+                  <th>Incident</th>
+                  <th>Phase</th>
+                  <th>Service</th>
+                  <th>Turns</th>
+                  <th>Prompt Tokens</th>
+                  <th>Saved</th>
+                  <th>Recall Latency</th>
+                  <th>Mode</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bench.rows
+                  .map(
+                    (r) => `
+                  <tr>
+                    <td class="mono">${esc(r.incidentId)}</td>
+                    <td><span class="tag ${r.phase === "warm" ? "tag-good" : "tag-accent"}">${esc(r.phase)}</span></td>
+                    <td class="mono">${esc(r.service)}</td>
+                    <td class="mono">${r.statelessTurns} -> ${r.mekoTurns}</td>
+                    <td class="mono">${r.statelessPromptTokens} -> ${r.mekoPromptTokens}</td>
+                    <td class="mono">${r.tokenReductionPct}%</td>
+                    <td class="mono">${r.retrievalLatencyMs} ms</td>
+                    <td class="mono">${r.recalledFromMemory ? "warm_recall" : "cold_pipeline"}</td>
+                  </tr>`,
+                  )
+                  .join("")}
+              </tbody>
+            </table>`;
+        }
+
+        if (!data.audit.conversations.length) {
+          tracesContainer.innerHTML = `<div class="empty">No decision traces in datapack ${esc(data.audit.datapackName)} yet.</div>`;
+        } else {
+          tracesContainer.innerHTML = data.audit.conversations
+            .map((c) => {
+              const msgHtml = c.messages
+                .map(
+                  (msg) => `
+                <div class="kv"><strong>Reasoning:</strong> ${esc(msg.reasoning)}</div>
+                <div class="kv"><strong>Plan:</strong> ${esc((msg.plan || []).join(" -> "))}</div>
+                <div class="kv"><strong>Output:</strong> ${esc(msg.output)}</div>`,
+                )
+                .join("");
+              return `
+                <div class="trace-card">
+                  <div class="trace-head">
+                    <span>${esc(c.title)}</span>
+                    <span class="tag tag-accent">${esc(c.agentId)}</span>
+                  </div>
+                  <div class="mono">conversation_id=${esc(c.conversationId)}</div>
+                  ${msgHtml}
+                </div>`;
+            })
+            .join("");
+        }
+
+        const memBlocks = data.audit.memories.map((mem) => {
+          const isSuperseded = mem.text.includes("[SUPERSEDED");
+          const tagClass = isSuperseded ? "tag-warn" : mem.promoted ? "tag-good" : "tag-accent";
+          const tagText = isSuperseded ? "SUPERSEDED" : mem.promoted ? "PROMOTED_KB" : "MEMORY";
+          return `
+            <div class="trace-card">
+              <div class="trace-head">
+                <span class="mono">${esc(mem.id)}</span>
+                <span class="tag ${tagClass}">${tagText}</span>
+              </div>
+              <div class="kv">${esc(mem.text)}</div>
+            </div>`;
+        });
+        const artBlocks = data.audit.artifacts.map(
+          (art) => `
+          <div class="trace-card">
+            <div class="trace-head">
+              <span>${esc(art.filename)}</span>
+              <span class="tag tag-good">ARTIFACT</span>
+            </div>
+            <div class="mono">sha256=${esc(art.contentHash)}</div>
+            <pre>${esc(art.preview)}</pre>
+          </div>`,
+        );
+        memoriesContainer.innerHTML =
+          memBlocks.length || artBlocks.length
+            ? [...memBlocks, ...artBlocks].join("")
+            : `<div class="empty">No memories stored yet.</div>`;
+      }
+
+      incidentSelect.addEventListener("change", () => loadState(incidentSelect.value));
+      resolveBtn.addEventListener("click", async () => {
+        const target = incidentSelect.value || "INC-101";
+        resolveBtn.disabled = true;
+        try {
+          await fetch(`/api/resolve?incident=${encodeURIComponent(target)}`, { method: "POST" });
+          await loadState(incidentSelect.value);
+        } finally {
+          resolveBtn.disabled = false;
+        }
+      });
+      benchBtn.addEventListener("click", async () => {
+        benchBtn.disabled = true;
+        try {
+          await fetch("/api/run-benchmark", { method: "POST" });
+          await loadState(incidentSelect.value);
+        } finally {
+          benchBtn.disabled = false;
+        }
+      });
+
+      loadState();
+    </script>
+  </body>
+</html>
