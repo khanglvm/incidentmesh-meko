@@ -1,0 +1,3280 @@
+{
+  "capturedAt": "2026-12-19T16:44:28.684Z",
+  "byIncident": {
+    "": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "ALL",
+        "conversations": [
+          {
+            "conversationId": "38e9ca3aafd9735b36bc283e9f169653",
+            "agentId": "debugger-agent",
+            "title": "[INC-099] Temporary workaround: checkout-api",
+            "createdAt": "2026-12-19T16:39:23.484959Z",
+            "messages": [
+              {
+                "messageId": "0310eb4e678a22cd42499a74d37f5938",
+                "input": "Record temporary workaround for INC-099 (checkout-api)",
+                "output": "[WORKAROUND] incident=INC-099 | service=checkout-api | signature=pgbouncer_pool_exhaustion_ddl_lock | fix=Restart checkout-api pods every 15 minutes during migrations (temporary mitigation)",
+                "reasoning": "Logged temporary mitigation while permanent root-cause fix is under investigation.",
+                "plan": [
+                  "Store workaround in Meko memory with status=workaround"
+                ],
+                "metadata": {
+                  "incident_id": "INC-099",
+                  "memory_id": "b632333c-d941-4293-9f7c-24906a7b6036",
+                  "status": "workaround"
+                },
+                "createdAt": "2026-12-19T16:39:23.499095Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "cf10c64a365cfcfc98337a632538d863",
+            "agentId": "triage-agent",
+            "title": "[INC-101] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:39:23.500141Z",
+            "messages": [
+              {
+                "messageId": "2267f430049c11be71a16bb7627dbbfa",
+                "input": "checkout-api 503 pool_timeout surge after migration v41\ncheckout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\nLogs: ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184) | WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock | ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout",
+                "output": "COLD TRIAGE (SEV-1): No verified fix recalled for checkout-api (2 KB chunks, 1 memory hits). Escalating to debugger-agent for root-cause isolation.",
+                "reasoning": "Queried Meko context_search (177.54ms); found 2 KB docs and 1 memories but zero verified prior fixes matching checkout-api (skipped 0 superseded entries). Handing off to debugger-agent.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Classify incident as SEV-1 per SLO policy",
+                  "Hand off log evidence and topology context to debugger-agent"
+                ],
+                "metadata": {
+                  "incident_id": "INC-101",
+                  "recalled_artifact_hash": null,
+                  "recalled_from_memory": false,
+                  "recalled_memory_id": null,
+                  "recalled_source_incident": null,
+                  "search_latency_ms": 177.54,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 0
+                },
+                "createdAt": "2026-12-19T16:39:23.679865Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "e523915452b1659be150cc694ae9fee4",
+            "agentId": "debugger-agent",
+            "title": "[INC-101] Root-Cause Debug: checkout-api",
+            "createdAt": "2026-12-19T16:39:23.684795Z",
+            "messages": [
+              {
+                "messageId": "23d07c6aa51a42dbcfa576129b278560",
+                "input": "Triage handoff from cf10c64a365cfcfc98337a632538d863: checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+                "output": "ROOT CAUSE (pgbouncer_pool_exhaustion_ddl_lock, confidence=0.96): Schema migration acquired an ACCESS EXCLUSIVE lock on yugabytedb-orders, queuing checkout-api queries until all 25 PgBouncer pool slots saturated and triggered HTTP 503 timeouts. Verified fix: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (Superseded stale workaround memory b632333c-d941-4293-9f7c-24906a7b6036.)",
+                "reasoning": "Correlated 3 log events with 2 ops-guide chunks from Meko KB. Isolated pgbouncer_pool_exhaustion_ddl_lock (confidence 0.96). Stored verified memory a10ee994-0d46-47b3-b69e-0234f6b76dca and superseded stale workaround b632333c-d941-4293-9f7c-24906a7b6036.",
+                "plan": [
+                  "Inspect triage handoff (cf10c64a365cfcfc98337a632538d863) and filter prior checkout-api memories",
+                  "Run log-signature and ops-guide correlation probes",
+                  "Mark stale workaround b632333c-d941-4293-9f7c-24906a7b6036 superseded via memory_update",
+                  "Persist verified fix to Meko memory (a10ee994-0d46-47b3-b69e-0234f6b76dca) and pass to runbook-agent"
+                ],
+                "metadata": {
+                  "confidence": 0.96,
+                  "incident_id": "INC-101",
+                  "service": "checkout-api",
+                  "signature": "pgbouncer_pool_exhaustion_ddl_lock",
+                  "superseded_memory_id": "b632333c-d941-4293-9f7c-24906a7b6036",
+                  "verified_memory_id": "a10ee994-0d46-47b3-b69e-0234f6b76dca"
+                },
+                "createdAt": "2026-12-19T16:39:23.888057Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "4b32dcc20c8deffaf134c3101b2dc037",
+            "agentId": "runbook-agent",
+            "title": "[INC-101] Postmortem & Runbook: checkout-api",
+            "createdAt": "2026-12-19T16:39:23.889138Z",
+            "messages": [
+              {
+                "messageId": "16cc49fad69c54d8c43bcf30c692d080",
+                "input": "Create runbook and promote verified memory a10ee994-0d46-47b3-b69e-0234f6b76dca for INC-101",
+                "output": "Published artifact INC-101-checkout-api-runbook.md (sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599) and promoted memory IDs: 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, a10ee994-0d46-47b3-b69e-0234f6b76dca.",
+                "reasoning": "Stored immutable runbook artifact INC-101-checkout-api-runbook.md (sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599, 1078 bytes) and promoted 2 verified memory record(s) to Meko shared Knowledge Base for cross-session hybrid recall.",
+                "plan": [
+                  "Synthesize verified postmortem runbook from debugger-agent findings (a10ee994-0d46-47b3-b69e-0234f6b76dca)",
+                  "Store immutable Markdown artifact via Meko artifact_put (d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599)",
+                  "Promote verified fix + artifact reference to shared KB via memory_promote"
+                ],
+                "metadata": {
+                  "artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "artifact_id": "0b0a18a4-eeac-4e8d-9010-2e31e21c21b7",
+                  "incident_id": "INC-101",
+                  "promoted_memory_ids": [
+                    "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                    "a10ee994-0d46-47b3-b69e-0234f6b76dca"
+                  ],
+                  "service": "checkout-api",
+                  "signature": "pgbouncer_pool_exhaustion_ddl_lock"
+                },
+                "createdAt": "2026-12-19T16:39:23.919485Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "d5f5d356c89e09a7d9ff8b9824627f37",
+            "agentId": "triage-agent",
+            "title": "[INC-201] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:39:23.920802Z",
+            "messages": [
+              {
+                "messageId": "dbbd01f7393aa317c15cfb2cb9175a8a",
+                "input": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44\nImmediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.\nLogs: ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s | WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9803). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (205.01ms); retrieved 3 KB chunks and 1 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9803 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-201",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 205.01,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:39:24.126999Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "df5f4e2779b4792d4d11b4eacd683090",
+            "agentId": "debugger-agent",
+            "title": "[INC-099] Temporary workaround: checkout-api",
+            "createdAt": "2026-12-19T16:40:06.289555Z",
+            "messages": [
+              {
+                "messageId": "080d0c5617524fa2784cac59506bddbb",
+                "input": "Record temporary workaround for INC-099 (checkout-api)",
+                "output": "[WORKAROUND] incident=INC-099 | service=checkout-api | signature=pgbouncer_pool_exhaustion_ddl_lock | fix=Restart checkout-api pods every 15 minutes during migrations (temporary mitigation)",
+                "reasoning": "Logged temporary mitigation while permanent root-cause fix is under investigation.",
+                "plan": [
+                  "Store workaround in Meko memory with status=workaround"
+                ],
+                "metadata": {
+                  "incident_id": "INC-099",
+                  "memory_id": "76b0e01b-4b50-4485-b217-b9105606830f",
+                  "status": "workaround"
+                },
+                "createdAt": "2026-12-19T16:40:06.296075Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "79aca7501332a92aa470a1e67574e22a",
+            "agentId": "triage-agent",
+            "title": "[INC-101] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:40:06.297714Z",
+            "messages": [
+              {
+                "messageId": "bb2e4b0c3c7e30645d541948c7d16c39",
+                "input": "checkout-api 503 pool_timeout surge after migration v41\ncheckout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\nLogs: ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184) | WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock | ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9901). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (287.4ms); retrieved 3 KB chunks and 2 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9901 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-101",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 287.4,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:40:06.586657Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "c71e82268bc1cbf53142da26c76252ec",
+            "agentId": "triage-agent",
+            "title": "[INC-201] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:40:06.587999Z",
+            "messages": [
+              {
+                "messageId": "dda6626b2a88fe9d70c0886d24e5e89c",
+                "input": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44\nImmediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.\nLogs: ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s | WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9803). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (201.23ms); retrieved 3 KB chunks and 2 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9803 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-201",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 201.23,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:40:06.790653Z"
+              }
+            ]
+          }
+        ],
+        "memories": [
+          {
+            "id": "76b0e01b-4b50-4485-b217-b9105606830f",
+            "agentId": "debugger-agent",
+            "text": "[WORKAROUND] incident=INC-099 | service=checkout-api | signature=pgbouncer_pool_exhaustion_ddl_lock | fix=Restart checkout-api pods every 15 minutes during migrations (temporary mitigation)",
+            "promoted": false,
+            "createdAt": "2026-12-19T16:40:06.293Z"
+          },
+          {
+            "id": "b632333c-d941-4293-9f7c-24906a7b6036",
+            "agentId": "debugger-agent",
+            "text": "[SUPERSEDED by INC-101] [WORKAROUND] incident=INC-099 | service=checkout-api | signature=pgbouncer_pool_exhaustion_ddl_lock | fix=Restart checkout-api pods every 15 minutes during migrations (temporary mitigation)",
+            "promoted": false,
+            "createdAt": "2026-12-19T16:39:23.489Z"
+          }
+        ],
+        "artifacts": [
+          {
+            "contentHash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+            "filename": "INC-101-checkout-api-runbook.md",
+            "preview": "# Runbook: checkout-api — pgbouncer_pool_exhaustion_ddl_lock\n\n- Source Incident: INC-101 (SEV-1)\n- Service: checkout-api\n- Root Cause Memory ID: a10ee994-0d46-47b3-b69e-0234f6b76dca\n- Superseded Workaround Memory ID: b632333c-d941-4293-9f7c-24906a7b6036\n\n## Symptoms\n- checkout-api 503 pool_timeout surge after migration v41\n- checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\n- Error rate: 8.4% | p99 latency: 4120 ms\n\n## Root Cause\nSchema migration acquired an ACCESS EXCLUSIVE lock on yugabytedb-orders, qu"
+          }
+        ],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-101": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-101",
+        "conversations": [
+          {
+            "conversationId": "cf10c64a365cfcfc98337a632538d863",
+            "agentId": "triage-agent",
+            "title": "[INC-101] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:39:23.500141Z",
+            "messages": [
+              {
+                "messageId": "2267f430049c11be71a16bb7627dbbfa",
+                "input": "checkout-api 503 pool_timeout surge after migration v41\ncheckout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\nLogs: ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184) | WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock | ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout",
+                "output": "COLD TRIAGE (SEV-1): No verified fix recalled for checkout-api (2 KB chunks, 1 memory hits). Escalating to debugger-agent for root-cause isolation.",
+                "reasoning": "Queried Meko context_search (177.54ms); found 2 KB docs and 1 memories but zero verified prior fixes matching checkout-api (skipped 0 superseded entries). Handing off to debugger-agent.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Classify incident as SEV-1 per SLO policy",
+                  "Hand off log evidence and topology context to debugger-agent"
+                ],
+                "metadata": {
+                  "incident_id": "INC-101",
+                  "recalled_artifact_hash": null,
+                  "recalled_from_memory": false,
+                  "recalled_memory_id": null,
+                  "recalled_source_incident": null,
+                  "search_latency_ms": 177.54,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 0
+                },
+                "createdAt": "2026-12-19T16:39:23.679865Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "e523915452b1659be150cc694ae9fee4",
+            "agentId": "debugger-agent",
+            "title": "[INC-101] Root-Cause Debug: checkout-api",
+            "createdAt": "2026-12-19T16:39:23.684795Z",
+            "messages": [
+              {
+                "messageId": "23d07c6aa51a42dbcfa576129b278560",
+                "input": "Triage handoff from cf10c64a365cfcfc98337a632538d863: checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+                "output": "ROOT CAUSE (pgbouncer_pool_exhaustion_ddl_lock, confidence=0.96): Schema migration acquired an ACCESS EXCLUSIVE lock on yugabytedb-orders, queuing checkout-api queries until all 25 PgBouncer pool slots saturated and triggered HTTP 503 timeouts. Verified fix: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (Superseded stale workaround memory b632333c-d941-4293-9f7c-24906a7b6036.)",
+                "reasoning": "Correlated 3 log events with 2 ops-guide chunks from Meko KB. Isolated pgbouncer_pool_exhaustion_ddl_lock (confidence 0.96). Stored verified memory a10ee994-0d46-47b3-b69e-0234f6b76dca and superseded stale workaround b632333c-d941-4293-9f7c-24906a7b6036.",
+                "plan": [
+                  "Inspect triage handoff (cf10c64a365cfcfc98337a632538d863) and filter prior checkout-api memories",
+                  "Run log-signature and ops-guide correlation probes",
+                  "Mark stale workaround b632333c-d941-4293-9f7c-24906a7b6036 superseded via memory_update",
+                  "Persist verified fix to Meko memory (a10ee994-0d46-47b3-b69e-0234f6b76dca) and pass to runbook-agent"
+                ],
+                "metadata": {
+                  "confidence": 0.96,
+                  "incident_id": "INC-101",
+                  "service": "checkout-api",
+                  "signature": "pgbouncer_pool_exhaustion_ddl_lock",
+                  "superseded_memory_id": "b632333c-d941-4293-9f7c-24906a7b6036",
+                  "verified_memory_id": "a10ee994-0d46-47b3-b69e-0234f6b76dca"
+                },
+                "createdAt": "2026-12-19T16:39:23.888057Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "4b32dcc20c8deffaf134c3101b2dc037",
+            "agentId": "runbook-agent",
+            "title": "[INC-101] Postmortem & Runbook: checkout-api",
+            "createdAt": "2026-12-19T16:39:23.889138Z",
+            "messages": [
+              {
+                "messageId": "16cc49fad69c54d8c43bcf30c692d080",
+                "input": "Create runbook and promote verified memory a10ee994-0d46-47b3-b69e-0234f6b76dca for INC-101",
+                "output": "Published artifact INC-101-checkout-api-runbook.md (sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599) and promoted memory IDs: 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, a10ee994-0d46-47b3-b69e-0234f6b76dca.",
+                "reasoning": "Stored immutable runbook artifact INC-101-checkout-api-runbook.md (sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599, 1078 bytes) and promoted 2 verified memory record(s) to Meko shared Knowledge Base for cross-session hybrid recall.",
+                "plan": [
+                  "Synthesize verified postmortem runbook from debugger-agent findings (a10ee994-0d46-47b3-b69e-0234f6b76dca)",
+                  "Store immutable Markdown artifact via Meko artifact_put (d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599)",
+                  "Promote verified fix + artifact reference to shared KB via memory_promote"
+                ],
+                "metadata": {
+                  "artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "artifact_id": "0b0a18a4-eeac-4e8d-9010-2e31e21c21b7",
+                  "incident_id": "INC-101",
+                  "promoted_memory_ids": [
+                    "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                    "a10ee994-0d46-47b3-b69e-0234f6b76dca"
+                  ],
+                  "service": "checkout-api",
+                  "signature": "pgbouncer_pool_exhaustion_ddl_lock"
+                },
+                "createdAt": "2026-12-19T16:39:23.919485Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "79aca7501332a92aa470a1e67574e22a",
+            "agentId": "triage-agent",
+            "title": "[INC-101] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:40:06.297714Z",
+            "messages": [
+              {
+                "messageId": "bb2e4b0c3c7e30645d541948c7d16c39",
+                "input": "checkout-api 503 pool_timeout surge after migration v41\ncheckout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\nLogs: ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184) | WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock | ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9901). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (287.4ms); retrieved 3 KB chunks and 2 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9901 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-101",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 287.4,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:40:06.586657Z"
+              }
+            ]
+          }
+        ],
+        "memories": [
+          {
+            "id": "b632333c-d941-4293-9f7c-24906a7b6036",
+            "agentId": "debugger-agent",
+            "text": "[SUPERSEDED by INC-101] [WORKAROUND] incident=INC-099 | service=checkout-api | signature=pgbouncer_pool_exhaustion_ddl_lock | fix=Restart checkout-api pods every 15 minutes during migrations (temporary mitigation)",
+            "promoted": false,
+            "createdAt": "2026-12-19T16:39:23.489Z"
+          }
+        ],
+        "artifacts": [
+          {
+            "contentHash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+            "filename": "INC-101-checkout-api-runbook.md",
+            "preview": "# Runbook: checkout-api — pgbouncer_pool_exhaustion_ddl_lock\n\n- Source Incident: INC-101 (SEV-1)\n- Service: checkout-api\n- Root Cause Memory ID: a10ee994-0d46-47b3-b69e-0234f6b76dca\n- Superseded Workaround Memory ID: b632333c-d941-4293-9f7c-24906a7b6036\n\n## Symptoms\n- checkout-api 503 pool_timeout surge after migration v41\n- checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\n- Error rate: 8.4% | p99 latency: 4120 ms\n\n## Root Cause\nSchema migration acquired an ACCESS EXCLUSIVE lock on yugabytedb-orders, qu"
+          }
+        ],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-102": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-102",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-103": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-103",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-104": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-104",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-201": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-201",
+        "conversations": [
+          {
+            "conversationId": "d5f5d356c89e09a7d9ff8b9824627f37",
+            "agentId": "triage-agent",
+            "title": "[INC-201] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:39:23.920802Z",
+            "messages": [
+              {
+                "messageId": "dbbd01f7393aa317c15cfb2cb9175a8a",
+                "input": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44\nImmediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.\nLogs: ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s | WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9803). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (205.01ms); retrieved 3 KB chunks and 1 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9803 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-201",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 205.01,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:39:24.126999Z"
+              }
+            ]
+          },
+          {
+            "conversationId": "c71e82268bc1cbf53142da26c76252ec",
+            "agentId": "triage-agent",
+            "title": "[INC-201] Triage: checkout-api (SEV-1)",
+            "createdAt": "2026-12-19T16:40:06.587999Z",
+            "messages": [
+              {
+                "messageId": "dda6626b2a88fe9d70c0886d24e5e89c",
+                "input": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44\nImmediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.\nLogs: ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s | WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes",
+                "output": "WARM RECALL (SEV-1): Matched verified fix from INC-101 (signature=pgbouncer_pool_exhaustion_ddl_lock, memory_id=4ef54ea8-8cf4-4a7d-a512-d842d0adac0c, score=0.9803). Immediate remediation: Raise PgBouncer default_pool_size to 60 (max_client_conn=400), enforce lock_timeout=2s on online DDL migrations, and set checkout-api statement_timeout=3s. (runbook artifact sha256=d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599). Skipped cold debugging loop.",
+                "reasoning": "Queried Meko context_search (201.23ms); retrieved 3 KB chunks and 2 memories (skipped 1 superseded entries). Top verified fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c from INC-101 scored 0.9803 via promoted_kb.",
+                "plan": [
+                  "Search Meko datapack for checkout-api failure signatures",
+                  "Verify recalled fix 4ef54ea8-8cf4-4a7d-a512-d842d0adac0c is active (not superseded)",
+                  "Apply verified remediation directly and record decision trace"
+                ],
+                "metadata": {
+                  "incident_id": "INC-201",
+                  "recalled_artifact_hash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+                  "recalled_from_memory": true,
+                  "recalled_memory_id": "4ef54ea8-8cf4-4a7d-a512-d842d0adac0c",
+                  "recalled_source_incident": "INC-101",
+                  "search_latency_ms": 201.23,
+                  "service": "checkout-api",
+                  "severity": "SEV-1",
+                  "superseded_skipped": 1
+                },
+                "createdAt": "2026-12-19T16:40:06.790653Z"
+              }
+            ]
+          }
+        ],
+        "memories": [],
+        "artifacts": [
+          {
+            "contentHash": "d04082b1f82c840f979eeac1e2d6c9793443bb3c3038f3de69c265c106045599",
+            "filename": "INC-101-checkout-api-runbook.md",
+            "preview": "# Runbook: checkout-api — pgbouncer_pool_exhaustion_ddl_lock\n\n- Source Incident: INC-101 (SEV-1)\n- Service: checkout-api\n- Root Cause Memory ID: a10ee994-0d46-47b3-b69e-0234f6b76dca\n- Superseded Workaround Memory ID: b632333c-d941-4293-9f7c-24906a7b6036\n\n## Symptoms\n- checkout-api 503 pool_timeout surge after migration v41\n- checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.\n- Error rate: 8.4% | p99 latency: 4120 ms\n\n## Root Cause\nSchema migration acquired an ACCESS EXCLUSIVE lock on yugabytedb-orders, qu"
+          }
+        ],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-202": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-202",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-203": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-203",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    },
+    "INC-204": {
+      "mekoWebUrl": "https://Mac-mini.local:7777",
+      "mekoMcpUrl": "http://127.0.0.1:7777/mcp",
+      "llmProvider": "deterministic",
+      "incidents": [
+        {
+          "id": "INC-101",
+          "phase": "cold",
+          "service": "checkout-api",
+          "title": "checkout-api 503 pool_timeout surge after migration v41",
+          "summary": "checkout-api error rate jumped to 8.4% with HTTP 503 and p99 latency at 4.1s right after schema migration v41 ran against yugabytedb-orders.",
+          "metrics": {
+            "errorRatePct": 8.4,
+            "p99LatencyMs": 4120,
+            "affectedTenants": 420
+          },
+          "logs": [
+            "ERROR checkout-api db_client: PgBouncer pool_timeout after 3000ms (active=25/25 waiting=184)",
+            "WARN yugabytedb-orders ysql: ALTER TABLE orders ADD COLUMN promo_code waiting on ACCESS EXCLUSIVE lock",
+            "ERROR envoy upstream_reset_before_response_started status=503 route=/v2/checkout"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-102",
+          "phase": "cold",
+          "service": "auth-edge",
+          "title": "auth-edge TLS handshake failures after automated cert rotation",
+          "summary": "Mobile and API clients hitting auth-edge fail TLS handshakes with unknown authority errors 4 minutes after cert-manager renewed auth-edge-tls.",
+          "metrics": {
+            "errorRatePct": 11.2,
+            "p99LatencyMs": 190,
+            "affectedTenants": 980
+          },
+          "logs": [
+            "ERROR ingress-nginx ssl_handshake: x509: certificate signed by unknown authority on secret auth-edge-tls",
+            "WARN cert-manager issuer: wrote leaf cert only to tls.crt without intermediate CA chain",
+            "ERROR auth-edge client_probe: tls_alert_unknown_ca count=1420/min"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-103",
+          "phase": "cold",
+          "service": "catalog-search",
+          "title": "catalog-search latency spike and DB CPU 94% during flash sale",
+          "summary": "At 12:00 UTC flash-sale launch, redis-catalog-cache hit ratio plunged from 97% to 21% and yugabytedb-catalog CPU pegged at 94%.",
+          "metrics": {
+            "errorRatePct": 3.6,
+            "p99LatencyMs": 2840,
+            "affectedTenants": 610
+          },
+          "logs": [
+            "WARN redis-catalog-cache evictor: 1800 hot SKU keys expired simultaneously at 12:00:00Z",
+            "ERROR catalog-search cache_miss: thundering herd 940 concurrent origin fetches for sku:flash-2026",
+            "WARN yugabytedb-catalog cpu_monitor: tablet server CPU utilization 94.3% under read burst"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-104",
+          "phase": "cold",
+          "service": "payments-worker",
+          "title": "payments-worker Kafka lag exceeding 14,000 messages after rolling deploy",
+          "summary": "Consumer group payments-ledger-cg stalled during rolling deployment with repeated rebalance events and lag growing past 14,200 messages.",
+          "metrics": {
+            "errorRatePct": 2.1,
+            "p99LatencyMs": 1950,
+            "affectedTenants": 190
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: Revoking partitions due to eager RangeAssignor rebalance",
+            "ERROR payments-worker consumer: CommitFailedException max.poll.interval.ms=30000 exceeded during batch flush",
+            "WARN payments-worker lag_exporter: partition_lag_total=14280 threshold=500"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        },
+        {
+          "id": "INC-201",
+          "phase": "warm",
+          "matchesIncidentId": "INC-101",
+          "service": "checkout-api",
+          "title": "Checkout returning 503s and 3.8s tail latency right after DDL deploy v44",
+          "summary": "Immediately following database migration v44, checkout requests are timing out waiting for database connections and Envoy is returning 503 responses.",
+          "metrics": {
+            "errorRatePct": 7.1,
+            "p99LatencyMs": 3850,
+            "affectedTenants": 310
+          },
+          "logs": [
+            "ERROR checkout-api db_client: waiting for free connection slot in PgBouncer exceeded 3s",
+            "WARN yugabytedb-orders ysql: schema migration v44 blocked concurrent checkout writes"
+          ],
+          "expectedSignature": "pgbouncer_pool_exhaustion_ddl_lock"
+        },
+        {
+          "id": "INC-202",
+          "phase": "warm",
+          "matchesIncidentId": "INC-102",
+          "service": "auth-edge",
+          "title": "Clients rejecting auth-edge SSL cert after scheduled TLS renewal",
+          "summary": "SDK clients report untrusted certificate chain on auth-edge endpoints shortly after automated TLS secret update.",
+          "metrics": {
+            "errorRatePct": 9.5,
+            "p99LatencyMs": 175,
+            "affectedTenants": 740
+          },
+          "logs": [
+            "ERROR auth-edge probe: SSL_ERROR_BAD_CERT_DOMAIN / unknown authority after secret reload",
+            "WARN ingress-nginx cert_watcher: reloaded auth-edge-tls with single-cert PEM"
+          ],
+          "expectedSignature": "ingress_tls_missing_intermediate_chain"
+        },
+        {
+          "id": "INC-203",
+          "phase": "warm",
+          "matchesIncidentId": "INC-103",
+          "service": "catalog-search",
+          "title": "Origin database overloaded when promo product cache keys expired together",
+          "summary": "A synchronized TTL drop on featured catalog items caused hundreds of duplicate origin queries and slowed storefront search to 2.4s p99.",
+          "metrics": {
+            "errorRatePct": 2.9,
+            "p99LatencyMs": 2410,
+            "affectedTenants": 520
+          },
+          "logs": [
+            "WARN catalog-search cache: miss storm on featured promo keys, 710 parallel DB queries",
+            "WARN yugabytedb-catalog cpu_monitor: sudden CPU jump to 91%"
+          ],
+          "expectedSignature": "redis_hot_key_cache_stampede"
+        },
+        {
+          "id": "INC-204",
+          "phase": "warm",
+          "matchesIncidentId": "INC-104",
+          "service": "payments-worker",
+          "title": "Payments ledger consumer backlog climbing during canary rollout",
+          "summary": "Rolling out payments-worker canary pods triggered continuous partition revocations and pushed queue lag above 9,000 messages.",
+          "metrics": {
+            "errorRatePct": 1.8,
+            "p99LatencyMs": 1620,
+            "affectedTenants": 140
+          },
+          "logs": [
+            "WARN kafka-coordinator group=payments-ledger-cg: stop-the-world partition reassignment loop",
+            "ERROR payments-worker consumer: poll interval exceeded before offset commit"
+          ],
+          "expectedSignature": "kafka_eager_rebalance_poll_timeout"
+        }
+      ],
+      "audit": {
+        "datapackId": "13c0992a-ae36-443f-9bc3-c045b7daf5b3",
+        "datapackName": "incidentmesh-prod",
+        "incidentId": "INC-204",
+        "conversations": [],
+        "memories": [],
+        "artifacts": [],
+        "metrics": {
+          "searches": 5,
+          "tokensSent": 18200,
+          "tokensSaved": 37800,
+          "savedPct": 68,
+          "relevantPct": 100
+        }
+      },
+      "benchmark": {
+        "runAt": "2026-12-19T12:24:49.929Z",
+        "datapackId": "18d8cec2-370d-41e4-ba48-64a0516a81cf",
+        "datapackName": "incidentmesh-bench-live",
+        "totalIncidents": 8,
+        "coldIncidents": 4,
+        "warmIncidents": 4,
+        "warmRecallAccuracyPct": 100,
+        "statelessTotalTurns": 40,
+        "mekoTotalTurns": 24,
+        "warmTurnReductionPct": 80,
+        "statelessTotalPromptTokens": 34026,
+        "mekoTotalPromptTokens": 4099,
+        "overallTokenSavingsPct": 88,
+        "warmTokenSavingsPct": 92.7,
+        "retrievalLatencyP50Ms": 218.82,
+        "retrievalLatencyP95Ms": 360.41,
+        "mekoServerMetrics": {
+          "searches": 12,
+          "tokensSent": 31000,
+          "tokensSaved": 145000,
+          "savedPct": 82,
+          "relevantPct": 81
+        },
+        "rows": [
+          {
+            "incidentId": "INC-101",
+            "service": "checkout-api",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3726,
+            "mekoPromptTokens": 727,
+            "tokenReductionPct": 80.5,
+            "retrievalLatencyMs": 165.28,
+            "totalLatencyMs": 335.04,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "846f2a67-cfc4-4510-b0b7-895506a8bb43"
+          },
+          {
+            "incidentId": "INC-102",
+            "service": "auth-edge",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 3882,
+            "mekoPromptTokens": 648,
+            "tokenReductionPct": 83.3,
+            "retrievalLatencyMs": 181.61,
+            "totalLatencyMs": 427.14,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "44d15f0a-0df6-43ce-a156-20c59ff10246"
+          },
+          {
+            "incidentId": "INC-103",
+            "service": "catalog-search",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4050,
+            "mekoPromptTokens": 664,
+            "tokenReductionPct": 83.6,
+            "retrievalLatencyMs": 218.82,
+            "totalLatencyMs": 430.44,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-104",
+            "service": "payments-worker",
+            "phase": "cold",
+            "statelessTurns": 5,
+            "mekoTurns": 5,
+            "statelessPromptTokens": 4229,
+            "mekoPromptTokens": 738,
+            "tokenReductionPct": 82.5,
+            "retrievalLatencyMs": 235.21,
+            "totalLatencyMs": 505.43,
+            "recalledFromMemory": false,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "46309552-70a9-4073-b0c9-0d6619fcb57c"
+          },
+          {
+            "incidentId": "INC-201",
+            "service": "checkout-api",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4319,
+            "mekoPromptTokens": 355,
+            "tokenReductionPct": 91.8,
+            "retrievalLatencyMs": 222.73,
+            "totalLatencyMs": 229.43,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "ecb1d6b6-a2c5-4702-8d9a-49bcc8f1be40"
+          },
+          {
+            "incidentId": "INC-202",
+            "service": "auth-edge",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4446,
+            "mekoPromptTokens": 343,
+            "tokenReductionPct": 92.3,
+            "retrievalLatencyMs": 360.41,
+            "totalLatencyMs": 362.2,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "241bb43a-5891-4ae4-8f21-e33ab8877813"
+          },
+          {
+            "incidentId": "INC-203",
+            "service": "catalog-search",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4608,
+            "mekoPromptTokens": 276,
+            "tokenReductionPct": 94,
+            "retrievalLatencyMs": 228.63,
+            "totalLatencyMs": 240.02,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "a1697fba-c46c-4c1c-9633-e7f8d3bb13d3"
+          },
+          {
+            "incidentId": "INC-204",
+            "service": "payments-worker",
+            "phase": "warm",
+            "statelessTurns": 5,
+            "mekoTurns": 1,
+            "statelessPromptTokens": 4766,
+            "mekoPromptTokens": 348,
+            "tokenReductionPct": 92.7,
+            "retrievalLatencyMs": 200.5,
+            "totalLatencyMs": 202.79,
+            "recalledFromMemory": true,
+            "matchedExpectedSignature": true,
+            "citedMemoryId": "13fdae7d-42ea-4bc4-aff4-1c8671ae7f56"
+          }
+        ]
+      }
+    }
+  }
+}
